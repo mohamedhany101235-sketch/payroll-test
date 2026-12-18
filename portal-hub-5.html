@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الصفحات</title>
+<style>
+  :root{--g:#005C41;--ink:#0D1F16;--mut:#5A6B60;--line:#E7E1D3;--bg:#F7F3E8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font-family:Cairo,system-ui,-apple-system,sans-serif;color:var(--ink);direction:rtl}
+  .wrap{max-width:680px;margin:0 auto;padding:20px 14px 70px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+  .hello{font-size:13px;color:var(--mut)}
+  .hello b{color:var(--ink);font-size:15px}
+  button{font:inherit;font-size:13px;font-weight:700;border-radius:12px;padding:9px 13px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--mut)}
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:560px){.grid{grid-template-columns:1fr 1fr}}
+  a.card{display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 16px 32px -26px rgba(13,31,22,.45);transition:transform .12s ease}
+  a.card:active{transform:scale(.99)}
+  .card .t{font-size:16px;font-weight:800;margin-bottom:4px}
+  .card .s{font-size:12px;color:var(--mut);line-height:1.7}
+  .card .ic{font-size:24px;margin-bottom:8px}
+  .none{background:#fff;border:1px dashed var(--line);border-radius:18px;padding:18px;text-align:center;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="hello">داخل باسم <b id="who">—</b></div>
+    <button id="out">خروج</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<script src="portal-gate-6.js"></script>
+<script>
+(function () {
+  var PAGES = {
+    payroll:   { t: 'البصمة', s: 'ارفع ملف البصمة وطلع مرتب كل موظف', ic: '👆', url: 'portal-payroll-7.html' },
+    expenses:  { t: 'المصروفات', s: 'سجل المصروفات ومتابعتها', ic: '🧾', url: 'portal-demo-exp-2.html' },
+    dashboard: { t: 'الداش بورد', s: 'نظرة سريعة على الأرقام', ic: '📊', url: 'portal-demo-dash-2.html' },
+    users:     { t: 'المستخدمين', s: 'تضيف حساب، تختار صفحاته، وتشيله', ic: '👥', url: 'portal-users-7.html', owner: true }
+  };
+  function render() {
+    var me = PortalGate.me();
+    document.getElementById('who').textContent = me.owner ? 'mo7amed' : (me.name || me.email);
+    var keys = Object.keys(PAGES).filter(function (k) {
+      if (PAGES[k].owner) return me.owner;
+      return me.owner || me.pages.indexOf(k) > -1;
+    });
+    var grid = document.getElementById('grid');
+    if (!keys.length) {
+      grid.innerHTML = '<div class="none">مفيش صفحات مسموحة لحسابك. اطلب من صاحب الحساب يضيفها لك.</div>';
+      return;
+    }
+    grid.innerHTML = keys.map(function (k) {
+      var p = PAGES[k];
+      return '<a class="card" href="' + p.url + '"><div class="ic">' + p.ic + '</div><div class="t">' + p.t + '</div><div class="s">' + p.s + '</div></a>';
+    }).join('');
+  }
+  document.getElementById('out').addEventListener('click', function () { PortalGate.signOut(); });
+  var started = false;
+  function start() {
+    if (started) return;
+    if (document.getElementById('portalGateLayer')) return;
+    if (!window.PortalGate || !PortalGate.me().uid) return;
+    started = true;
+    render();
+  }
+  PortalGate.require('hub').then(start);
+  (function tick(n) { if (started || n > 40) return; setTimeout(function () { start(); tick(n + 1); }, 700); })(0);
+})();
+</script>
+</body>
+</html>
