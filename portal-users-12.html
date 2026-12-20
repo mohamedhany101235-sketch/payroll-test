@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المستخدمين</title>
+<style>
+  body{margin:0;background:#F7F3E8;font-family:Cairo,system-ui,-apple-system,sans-serif;color:#0D1F16;direction:rtl}
+  .wrap{max-width:640px;margin:0 auto;padding:18px 14px 60px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+  h1{font-size:19px;margin:0}
+  .sub{font-size:12px;color:#5A6B60;margin-bottom:14px}
+  .card{background:#fff;border:1px solid #E7E1D3;border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 16px 32px -26px rgba(13,31,22,.5)}
+  .row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #F0EADD}
+  .row:last-child{border-bottom:0}
+  .who b{display:block;font-size:14px}
+  .who span{font-size:12px;color:#5A6B60}
+  input{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:9px 11px;border:1px solid #DCD6C7;border-radius:11px;background:#FFFDF8;margin:4px 0}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border:1px solid #E7E1D3;border-radius:999px;padding:5px 10px;background:#FFFDF8;cursor:pointer}
+  .chip input{width:auto;margin:0}
+  button{font:inherit;font-size:13px;font-weight:700;border-radius:12px;padding:9px 13px;cursor:pointer;border:1px solid #005C41;background:#005C41;color:#FBF8F1}
+  button.ghost{background:#fff;color:#5A6B60;border-color:#E7E1D3}
+  button.danger{background:#fff;color:#B3261E;border-color:#E7E1D3}
+  .msg{min-height:18px;font-size:12px;margin-top:6px}
+  .ok{color:#005C41}.err{color:#B3261E}
+  .muted{color:#A8A296;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1 data-en="Users">المستخدمين</h1>
+    <div id="langSlot"></div>
+  </div>
+  <div class="sub" data-en="Add a user, choose which pages they can open, and remove them whenever you like.">تضيف مستخدم، تختار الصفحات اللي يفتحها، وتشيله وقت ما تحب.</div>
+
+  <div class="card" id="addCard">
+    <div style="font-weight:800;margin-bottom:6px" data-en="Add user">إضافة مستخدم</div>
+    <input id="uName" placeholder="الاسم اللي تعرفه" data-en-placeholder="The name you know them by">
+    <input id="uUser" placeholder="اسم المستخدم" data-en-placeholder="Username" autocapitalize="off" spellcheck="false">
+    <input id="uPass" type="password" placeholder="الباسورد ٦ حروف على الأقل" data-en-placeholder="Password of at least 6 characters">
+    <div class="chips" id="addChips"></div>
+    <button id="uAdd" style="width:100%;margin-top:6px" data-en="Add user">إضافة مستخدم</button>
+    <div class="msg" id="addMsg"></div>
+  </div>
+
+  <div class="card" id="saveCard">
+    <div style="font-weight:800;margin-bottom:2px" data-en="Auto-save to Drive">الحفظ التلقائي على الدرايف</div>
+    <div class="muted" style="margin-bottom:8px" data-en="For anything switched on, every export goes by itself into its folder on Drive. Switched off, it only downloads to your device.">اللي يكون مفتوح، أي تصدير منه ينزل لوحده في فولدره على الدرايف. اللي مقفول، ينزل على جهازك بس.</div>
+    <div id="saveRows"><span data-en="Loading...">بحمّل...</span></div>
+    <div class="msg" id="saveMsg"></div>
+  </div>
+  <div class="card">
+    <div style="font-weight:800;margin-bottom:6px" data-en="Current users">المستخدمين الحاليين</div>
+    <div id="list" class="muted"><span data-en="Loading...">بحمّل...</span></div>
+  </div>
+  <div class="muted" id="who"></div>
+</div>
+
+<script src="portal-gate-9.js"></script>
+<script src="portal-lang.js"></script>
+<script>
+(function () {
+  var CFG = PortalGate.config, ALL = PortalGate.allPages, LABEL = PortalGate.labels;
+  var LABEL_EN = { payroll: 'Payroll', expenses: 'Expenses Lite', dashboard: 'Dashboard Lite', cyber: 'Dashboard Modern', hr: 'Employees', glass: 'Glass', users: 'Users', expenses2: 'Expenses Modern' };
+
+  function L(ar, en) { return (window.PortalLang && PortalLang.lang() === 'en') ? en : ar; }
+  function label(p) { return L(LABEL[p] || p, LABEL_EN[p] || p); }
+  /* a label that is right on the first paint and on every switch after it */
+  function dual(ar, en) {
+    var now = L(ar, en);
+    return '<span data-en="' + String(en).replace(/"/g, '&quot;') + '">' + now + '</span>';
+  }
+
+  function chipsHtml(prefix, selected) {
+    return ALL.map(function (p) {
+      var on = selected && selected.indexOf(p) > -1 ? ' checked' : '';
+      return '<label class="chip"><input type="checkbox" value="' + p + '" data-g="' + prefix + '"' + on + '>' +
+        dual(LABEL[p] || p, LABEL_EN[p] || p) + '</label>';
+    }).join('');
+  }
+  function picked(prefix) {
+    return [].slice.call(document.querySelectorAll('input[data-g="' + prefix + '"]:checked')).map(function (i) { return i.value; });
+  }
+  async function api(path, opts) {
+    opts = opts || {};
+    var tok = await PortalGate.token();
+    opts.headers = Object.assign({ apikey: CFG.key, Authorization: 'Bearer ' + tok }, opts.headers || {});
+    return fetch(CFG.url + path, opts);
+  }
+  async function loadList(tryNo) {
+    tryNo = tryNo || 0;
+    var box = document.getElementById('list');
+    var r = null;
+    try {
+      r = await api('/rest/v1/payroll_members?owner_uid=eq.' + CFG.ownerUid + '&select=member_uid,display_name,username,pages&order=created_at.asc');
+    } catch (e) { r = null; }
+    if (!r || !r.ok) {
+      if (tryNo < 3) { setTimeout(function () { loadList(tryNo + 1); }, 900); return; }
+      box.textContent = L('مش عارف أقرأ المستخدمين دلوقتي', 'Could not read the users right now');
+      return;
+    }
+    var rows = (await r.json()).filter(function (m) { return m.member_uid !== CFG.ownerUid; });
+    if (!rows.length) { box.textContent = L('مفيش مستخدمين غيرك', 'No users besides you'); return; }
+    box.className = '';
+    box.innerHTML = rows.map(function (m, i) {
+      return '<div class="row" data-uid="' + m.member_uid + '">' +
+        '<div style="flex:1;min-width:0"><div class="who"><b>' + (m.display_name || '—') + '</b><span>' + (m.username || '') + '</span></div>' +
+        '<div class="chips" id="chips' + i + '">' + chipsHtml('m' + i, m.pages) + '</div></div>' +
+        '<div style="display:flex;flex-direction:column;gap:6px">' +
+        '<button class="ghost" data-save="' + i + '">' + dual('حفظ', 'Save') + '</button>' +
+        '<button class="danger" data-del="' + i + '">' + dual('حذف', 'Delete') + '</button></div></div>';
+    }).join('');
+    rows.forEach(function (m, i) {
+      var row = box.querySelector('[data-uid="' + m.member_uid + '"]');
+      row.querySelector('[data-save="' + i + '"]').addEventListener('click', async function () {
+        var pages = picked('m' + i);
+        var rr = await api('/rest/v1/payroll_members?member_uid=eq.' + m.member_uid, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ pages: pages })
+        });
+        this.textContent = rr.ok ? L('تم', 'Done') : L('خطأ', 'Error');
+        var b = this; setTimeout(function () { b.textContent = L('حفظ', 'Save'); }, 1500);
+      });
+      row.querySelector('[data-del="' + i + '"]').addEventListener('click', async function () {
+        if (!confirm(L('تحذف ', 'Delete ') + (m.display_name || m.username) + L('؟', '?'))) return;
+        this.disabled = true; this.textContent = '...';
+        var tok = await PortalGate.token();
+        await fetch(CFG.url + '/functions/v1/payroll-sync', {
+          method: 'POST',
+          headers: { apikey: CFG.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'remove', uid: m.member_uid })
+        });
+        loadList();
+      });
+    });
+  }
+
+  document.getElementById('addChips').innerHTML = chipsHtml('add', ['payroll']);
+  document.getElementById('uAdd').addEventListener('click', async function () {
+    var btn = this, msg = document.getElementById('addMsg');
+    var name = document.getElementById('uName').value.trim();
+    var user = document.getElementById('uUser').value.trim();
+    var pass = document.getElementById('uPass').value;
+    var pages = picked('add');
+    msg.className = 'msg err';
+    if (!name || !user || pass.length < 6) { msg.textContent = L('اكتب الاسم واسم المستخدم وباسورد ٦ حروف على الأقل', 'Enter the name, the username and a password of at least 6 characters'); return; }
+    if (!pages.length) { msg.textContent = L('اختار صفحة واحدة على الأقل', 'Choose at least one page'); return; }
+    btn.disabled = true; btn.textContent = L('بضيف...', 'Adding...');
+    try {
+      var tok = await PortalGate.token();
+      var r = await fetch(CFG.url + '/functions/v1/payroll-sync', {
+        method: 'POST',
+        headers: { apikey: CFG.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', name: name, email: PortalGate.authEmail(user), password: pass })
+      });
+      var d = await r.json();
+      if (!r.ok || !d.uid) throw new Error((d && (d.error || d.msg)) || 'create failed');
+      var rr = await api('/rest/v1/payroll_members?member_uid=eq.' + d.uid, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ username: user.toLowerCase(), pages: pages })
+      });
+      if (!rr.ok) throw new Error('pages failed');
+      msg.className = 'msg ok'; msg.textContent = L('اتضاف: ', 'Added: ') + name;
+      document.getElementById('uName').value = ''; document.getElementById('uUser').value = ''; document.getElementById('uPass').value = '';
+      loadList();
+    } catch (e) {
+      msg.className = 'msg err'; msg.textContent = L('مش عارف أضيفه: ', 'Could not add: ') + (e.message || '');
+    }
+    btn.disabled = false; btn.textContent = L('إضافة مستخدم', 'Add user');
+  });
+
+  /* ---------- الحفظ التلقائي على الدرايف ---------- */
+  var SAVE = [
+    { kind: 'payroll',   ar: 'الرواتب',     en: 'Payroll',          folderAr: 'نسخ صفحة الرواتب',     folderEn: 'Payroll page exports' },
+    { kind: 'dashboard', ar: 'الداش بورد',  en: 'Dashboard Lite',   folderAr: 'نسخ صفحة الداش بورد',  folderEn: 'Dashboard page exports' },
+    { kind: 'expenses',  ar: 'المصروفات',   en: 'Expenses Lite',    folderAr: 'نسخ صفحة المصروفات',   folderEn: 'Expenses page exports' },
+    { kind: 'cyber',     ar: 'السايبر',     en: 'Dashboard Modern', folderAr: 'نسخ صفحة السايبر',     folderEn: 'Modern dashboard page exports' }
+  ];
+
+  async function loadSave() {
+    var box = document.getElementById('saveRows');
+    var msg = document.getElementById('saveMsg');
+    var rows = null;
+    try {
+      var r = await api('/rest/v1/portal_autosave?select=kind,enabled&order=kind');
+      if (r && r.ok) rows = await r.json();
+    } catch (e) { rows = null; }
+    if (!rows) { box.textContent = L('مش عارف أقرأ الإعدادات دلوقتي', 'Could not read the settings right now'); return; }
+    var state = {};
+    rows.forEach(function (x) { state[x.kind] = x.enabled !== false; });
+    box.className = '';
+    box.innerHTML = SAVE.map(function (s, i) {
+      var on = state[s.kind] !== false;
+      return '<div class="row" data-kind="' + s.kind + '">' +
+        '<div class="who"><b>' + dual(s.ar, s.en) + '</b>' + dual(s.folderAr, s.folderEn) + '</div>' +
+        '<label class="chip"><input type="checkbox" data-save="' + i + '"' + (on ? ' checked' : '') + '> ' + dual(on ? 'بيتحفظ' : 'مقفول', on ? 'Saving' : 'Off') + '</label>' +
+        '</div>';
+    }).join('');
+    box.querySelectorAll('input[data-save]').forEach(function (inp) {
+      inp.addEventListener('change', async function () {
+        var s = SAVE[Number(inp.getAttribute('data-save'))];
+        var want = inp.checked;
+        inp.disabled = true;
+        var rr = await api('/rest/v1/portal_autosave?kind=eq.' + encodeURIComponent(s.kind), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ enabled: want, updated_at: new Date().toISOString() })
+        });
+        inp.disabled = false;
+        var ok = rr && rr.ok;
+        msg.className = 'msg ' + (ok ? 'ok' : 'err');
+        msg.textContent = ok
+          ? (want ? L('اتفتح: ' + s.ar + ' هيتحفظ لوحده', 'Switched on: ' + s.en + ' now saves by itself')
+                  : L('اتقفل: ' + s.ar + ' هينزل على جهازك بس', 'Switched off: ' + s.en + ' now only downloads to your device'))
+          : L('مش عارف أحفظ التغيير', 'Could not save the change');
+        if (ok) {
+          var sp = inp.parentNode.querySelector('span');
+          if (sp) sp.textContent = want ? L('بيتحفظ', 'Saving') : L('مقفول', 'Off');
+        }
+        else inp.checked = !want;
+      });
+    });
+  }
+
+  var started = false;
+  function start() {
+    if (started) return;
+    if (document.getElementById('portalGateLayer')) return;
+    if (!window.PortalGate || !PortalGate.me().uid) return;
+    started = true;
+    var me = PortalGate.me();
+    document.getElementById('who').innerHTML = dual('داخل باسم ', 'Signed in as ') + (me.owner ? 'mo7amed' : (me.name || ''));
+    loadList();
+    loadSave();
+  }
+  document.addEventListener('portal:lang', function () {
+    if (!started) return;
+    var me = PortalGate.me();
+    document.getElementById('who').innerHTML = dual('داخل باسم ', 'Signed in as ') + (me.owner ? 'mo7amed' : (me.name || ''));
+    document.getElementById('addChips').innerHTML = chipsHtml('add', picked('add'));
+    loadList();
+    loadSave();
+  });
+  PortalLang.mount('users');
+  PortalGate.require('users').then(start);
+  (function tick(n) {
+    if (started || n > 40) return;
+    setTimeout(function () { start(); tick(n + 1); }, 700);
+  })(0);
+})();
+</script>
+</body>
+</html>
