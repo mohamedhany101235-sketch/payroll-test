@@ -4,14 +4,18 @@
 <body>
 <script>window.__portalPage='dashboard';</script>
 <script src="portal-gate-9.js"></script>
+<script src="portal-lang.js"></script>
 <script src="portal-save.js"></script>
 <script>
+PortalLang.mount('dashboard');
 (async function () {
   var ok = await PortalGate.require('dashboard');
   if (!ok) return;
   var html = await PortalGate.page('dashboard');
   if (!html) { PortalGate.showRefusal('dashboard'); return; }
   document.open(); document.write(html); document.close();
+  PortalLang.mount('dashboard');
+  PortalLang.dataSelector('td:not([colspan])');
 })();
 </script>
 </body></html>
