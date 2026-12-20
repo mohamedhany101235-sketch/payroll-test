@@ -17,8 +17,14 @@
     key: 'sb_publishable_cVxJYXb8XvcGoaqqmj8a0w_K1I8RGJR'
   };
   var BUCKET = 'exports';
-  var PAGES = ['payroll', 'dashboard', 'expenses', 'cyber'];
+  var PAGES = ['payroll', 'dashboard', 'expenses', 'expenses2', 'cyber'];
   var ALIAS = { glass: 'dashboard', hr: 'payroll' };
+  // page -> { kind: the tag the mover routes on, folder: the storage folder it sits in }
+  // The two expenses versions share one Drive folder but must never share a kind.
+  var KIND = {
+    expenses:  { kind: 'expenseslite',   folder: 'expenses' },
+    expenses2: { kind: 'expensesmodern', folder: 'expenses' }
+  };
 
   var page = null;            // which page this shell is serving
   var settings = null;        // {page: bool}
@@ -97,8 +103,9 @@
       var ownerUid = (CFG && CFG.ownerUid) || uid;
       var folder = ownerUid;
       var t = typeOf(name, blob);
+      var map = KIND[p] || { kind: p, folder: p };
       var safe = String(name || (p + '.' + t.ext)).replace(/[\r\n\t]+/g, ' ').trim().slice(0, 180);
-      var key = folder + '/' + p + '/' + stamp() + '_' + rand4() + '_' + p + '-' + t.kind + '-' + hash8(safe) + '.' + t.ext;
+      var key = folder + '/' + map.folder + '/' + stamp() + '_' + rand4() + '_' + map.kind + '-' + t.kind + '-' + hash8(safe) + '.' + t.ext;
       var up = await fetch(CFG.url + '/storage/v1/object/' + BUCKET + '/' + key, {
         method: 'POST',
         headers: {
@@ -113,7 +120,7 @@
         user_id: uid,
         path: key,
         original_name: safe,
-        kind: p + '-' + t.kind,
+        kind: map.kind + '-' + t.kind,
         size_bytes: blob.size
       };
       await fetch(CFG.url + '/rest/v1/payroll_exports', {
