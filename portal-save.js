@@ -22,8 +22,10 @@
   // page -> { kind: the tag the mover routes on, folder: the storage folder it sits in }
   // The two expenses versions share one Drive folder but must never share a kind.
   var KIND = {
-    expenses:  { kind: 'expenseslite',   folder: 'expenses' },
-    expenses2: { kind: 'expensesmodern', folder: 'expenses' }
+    expenses:  { kind: 'expenseslite',   folder: 'expenses', label: 'Expenses-Lite' },
+    expenses2: { kind: 'expensesmodern', folder: 'expenses', label: 'Expenses-Modern' },
+    dashboard: { kind: 'dashboard',      folder: 'dashboard', label: 'Dashboard-Lite' },
+    cyber:     { kind: 'cyber',          folder: 'cyber',     label: 'Dashboard-Modern' }
   };
 
   var page = null;            // which page this shell is serving
@@ -105,6 +107,8 @@
       var t = typeOf(name, blob);
       var map = KIND[p] || { kind: p, folder: p };
       var safe = String(name || (p + '.' + t.ext)).replace(/[\r\n\t]+/g, ' ').trim().slice(0, 180);
+      // the version goes into the name that reaches Drive, never into what the page shows him
+      if (map.label) safe = map.label + ' - ' + safe;
       var key = folder + '/' + map.folder + '/' + stamp() + '_' + rand4() + '_' + map.kind + '-' + t.kind + '-' + hash8(safe) + '.' + t.ext;
       var up = await fetch(CFG.url + '/storage/v1/object/' + BUCKET + '/' + key, {
         method: 'POST',
