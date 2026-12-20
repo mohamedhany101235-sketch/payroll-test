@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>البصمة</title>
+<style>body{margin:0;background:#F7F3E8}</style></head>
+<body>
+<script>window.__portalPage='payroll';</script>
+<script src="portal-gate-9.js"></script>
+<script src="portal-save.js"></script>
+<script>
+(async function () {
+  var ok = await PortalGate.require('payroll');
+  if (!ok) return;
+  var html = await PortalGate.page('payroll');
+  if (!html) { PortalGate.showRefusal('payroll'); return; }
+  document.open(); document.write(html); document.close();
+})();
+</script>
+</body></html>

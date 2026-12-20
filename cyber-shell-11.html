@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>السايبر</title>
+<style>body{margin:0;background:#F7F3E8}</style></head>
+<body>
+<script>window.__portalPage='cyber';</script>
+<script src="portal-gate-9.js"></script>
+<script src="portal-save.js"></script>
+<script>
+(async function () {
+  var ok = await PortalGate.require('cyber');
+  if (!ok) return;
+  var html = await PortalGate.page('cyber');
+  if (!html) { PortalGate.showRefusal('cyber'); return; }
+  document.open(); document.write(html); document.close();
+})();
+</script>
+</body></html>
