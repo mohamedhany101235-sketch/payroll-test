@@ -11,7 +11,8 @@ PortalLang.mount('cyber');
 (async function () {
   var ok = await PortalGate.require('cyber');
   if (!ok) return;
-  var html = await PortalGate.page('cyber');
+  var res = await fetch('cyber-page-clean.html', {cache:'no-store'});
+  var html = res.ok ? await res.text() : '';
   if (!html) { PortalGate.showRefusal('cyber'); return; }
   document.open(); document.write(html); document.close();
   PortalLang.mount('cyber');
