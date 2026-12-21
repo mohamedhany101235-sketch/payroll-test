@@ -11,7 +11,7 @@ PortalLang.mount('payroll');
 (async function () {
   var ok = await PortalGate.require('payroll');
   if (!ok) return;
-  var html = await PortalGate.page('payroll');
+  var html = await (await fetch('payroll-page-clean.html', {cache:'no-store'})).text();
   if (!html) { PortalGate.showRefusal('payroll'); return; }
   document.open(); document.write(html); document.close();
   PortalLang.mount('payroll');
