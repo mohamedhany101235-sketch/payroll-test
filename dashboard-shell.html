@@ -11,7 +11,8 @@ PortalLang.mount('dashboard');
 (async function () {
   var ok = await PortalGate.require('dashboard');
   if (!ok) return;
-  var html = await PortalGate.page('dashboard');
+  var res = await fetch('dashboard-page-clean.html', {cache:'no-store'});
+  var html = res.ok ? await res.text() : '';
   if (!html) { PortalGate.showRefusal('dashboard'); return; }
   document.open(); document.write(html); document.close();
   PortalLang.mount('dashboard');
