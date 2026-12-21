@@ -11,7 +11,8 @@ PortalLang.mount('expenses');
 (async function () {
   var ok = await PortalGate.require('expenses');
   if (!ok) return;
-  var html = await PortalGate.page('expenses');
+  var res = await fetch('expenses-page-clean.html', {cache:'no-store'});
+  var html = res.ok ? await res.text() : '';
   if (!html) { PortalGate.showRefusal('expenses'); return; }
   document.open(); document.write(html); document.close();
   PortalLang.mount('expenses');
