@@ -40,6 +40,8 @@ body::before{
 .wrap{max-width:560px;margin:0 auto;padding:0 14px}
 .num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
 .hide{display:none !important}
+.pghide{display:none !important}
+.pgin{animation:rise .25s cubic-bezier(.22,.61,.36,1) both}
 
 /* ---------- top bar ---------- */
 .top{position:sticky;top:0;z-index:30;padding:10px 0 6px;isolation:isolate}
@@ -69,7 +71,7 @@ body::before{
 }
 .card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 70% at 100% 0%, rgba(255,255,255,.07), transparent 55%)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.card{animation:none}}
+@media (prefers-reduced-motion:reduce){.card{animation:none}.pgin{animation:none !important;transform:none !important;opacity:1 !important}}
 .chead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .ctitle{font-size:13.5px;font-weight:700;color:#fff;letter-spacing:-.1px}
 .csub{font-size:11.5px;color:var(--muted)}
@@ -665,7 +667,7 @@ html[data-theme="cyber"] .warncard{border-color:rgba(248,113,113,.34);background
   }
   .side{
     display:flex;flex-direction:column;gap:6px;position:sticky;top:18px;
-    height:calc(100vh - 36px);background:var(--panel);border:1px solid #1b271f;
+    height:auto;background:var(--panel);border:1px solid #1b271f;
     border-radius:18px;padding:16px 14px;
   }
   .wrap{max-width:none;margin:0;padding:0}
@@ -696,7 +698,7 @@ html[data-theme="cyber"] .warncard{border-color:rgba(248,113,113,.34);background
 .side .nav a svg{width:16px;height:16px;flex:none;opacity:.8}
 .side .nav a:hover{background:#131d17;color:#e6f4ea}
 .side .nav a.on{background:rgba(34,197,94,.13);border-color:rgba(34,197,94,.30);color:#dcffe9}
-.sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid #1b271f}
+.sidefoot{margin-top:10px;display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid #1b271f}
 .sidefoot .btn{justify-content:center;width:100%}
 .sidefoot .themebtn{width:100%;border-radius:10px;justify-content:center}
 .hint{font-size:10.5px;color:var(--dim);text-align:center;line-height:1.6}
@@ -3068,17 +3070,78 @@ html[data-theme="cyber"] .warncard{border-color:rgba(248,113,113,.34);background
     });
   });
 
-  /* which section he is looking at */
+  /* ---------------- hash router: one section per page ----------------
+     Each sidebar link opens its own page (#overview, #cats, #items,
+     #branches, #reports, #files). Only the active page's cards sit in the
+     flow. The switch draws first, at full size, then fades the incoming
+     cards in, so a chart never measures a transformed box and a chart
+     drawn on an earlier visit comes back instead of blank.             */
   (function () {
+    var PAGES = {
+      overview: ['overview'],
+      cats:     ['cats', 'catTableCard'],
+      items:    ['items', 'itemsAll'],
+      branches: ['branches'],
+      reports:  ['reports'],
+      files:    ['files', 'checkCard']
+    };
+    var ORDER = ['overview', 'cats', 'items', 'branches', 'reports', 'files'];
     var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
-    var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
-    if (!secs.length) return;
-    function mark() {
-      var y = window.scrollY + 150, best = secs[0];
-      secs.forEach(function (s) { if (s.offsetTop <= y) best = s; });
-      links.forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === '#' + best.id); });
+    var cards = [];
+    ORDER.forEach(function (k) {
+      PAGES[k].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el && cards.indexOf(el) === -1) cards.push(el);
+      });
+    });
+
+    function pageOf(hash) {
+      var id = String(hash || '').replace(/^#/, '');
+      if (PAGES[id]) return id;
+      for (var k in PAGES) { if (PAGES[k].indexOf(id) > -1) return k; }
+      return 'overview';
     }
-    window.addEventListener('scroll', mark, { passive: true });
+
+    function show(page) {
+      cards.forEach(function (el) {
+        el.classList.toggle('pghide', PAGES[page].indexOf(el.id) === -1);
+      });
+      var duo = document.querySelector('.duo');
+      if (duo) duo.style.gridTemplateColumns = duo.querySelector('.pghide') ? 'minmax(0,1fr)' : '';
+      links.forEach(function (a) {
+        a.classList.toggle('on', a.getAttribute('href') === '#' + page);
+      });
+      /* draw while the section is visible and untransformed, then animate it in */
+      if (state.reports.length) { try { render(); } catch (e) {} }
+      cards.forEach(function (el) {
+        if (el.classList.contains('pghide')) return;
+        el.classList.remove('pgin');
+        void el.offsetWidth;
+        el.classList.add('pgin');
+      });
+      window.scrollTo(0, 0);
+      setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 300);
+    }
+
+    function route() {
+      var raw = String(location.hash || '').replace(/^#/, '');
+      var page = pageOf(location.hash);
+      if (!PAGES[raw]) { try { history.replaceState(null, '', '#' + page); } catch (e) {} }
+      show(page);
+    }
+
+    links.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        var href = a.getAttribute('href') || '';
+        if (href.charAt(0) !== '#') return;
+        e.preventDefault();
+        var page = pageOf(href);
+        if (location.hash === '#' + page) show(page);
+        else location.hash = page;
+      });
+    });
+    window.addEventListener('hashchange', route);
+    route();
   })();
 
   /* ---------------- demo data ----------------
