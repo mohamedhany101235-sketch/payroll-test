@@ -787,6 +787,9 @@ html[data-theme="cyber"] .warncard{border-color:rgba(248,113,113,.34);background
   }
   .scrim.on{opacity:1;pointer-events:auto}
   .kpi .val{font-size:21px}
+  /* the drawer lists the pages as rows, like the desktop panel */
+  .side .nav{flex-direction:column;gap:4px;overflow:visible;margin:10px 0 0;padding:0}
+  .side .nav a{width:100%}
 }
 @media print{
   .app,.side,.scrim,.tools,.iconbtn{display:none !important}
