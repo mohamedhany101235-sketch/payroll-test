@@ -30,6 +30,20 @@ html[data-gate-theme="cyber"]{
   --g-line:rgba(120,190,255,.18);
   --g-accent:#37e6ff;--g-accent-2:#4fa8ff;
 }
+html[data-gate-theme="cream"]{
+  --g-bg:#F7F3E8;--g-panel:#ffffff;--g-panel-2:#FFFDF8;
+  --g-ink:#0D1F16;--g-muted:#5A6B60;--g-dim:#8A8578;
+  --g-line:#E7E1D3;
+  --g-accent:#005C41;--g-accent-2:#0B573C;
+  --g-err:#B3261E;--g-err-line:rgba(179,38,30,.35);
+  color-scheme:light;
+}
+html[data-gate-theme="cream"] body{
+  background-image:linear-gradient(180deg,#FDFAF4,#F7F2E6);
+}
+html[data-gate-theme="cream"] .logo{color:#FBF8F1}
+html[data-gate-theme="cream"] button{color:#FBF8F1;box-shadow:0 8px 18px rgba(0,92,65,.18), inset 0 1px 0 rgba(255,255,255,.22)}
+html[data-gate-theme="cream"] .gate{box-shadow:0 1px 2px rgba(13,31,22,.05),0 22px 44px -28px rgba(13,31,22,.5)}
 html[data-gate-theme="light"]{
   --g-bg:#f4f7fb;--g-panel:#ffffff;--g-panel-2:#f7faff;
   --g-ink:#0b1526;--g-muted:#4b5c72;--g-dim:#5f7086;
@@ -125,7 +139,7 @@ button[disabled]{opacity:.6;cursor:default;transform:none;box-shadow:none}
   <form id="f" novalidate>
     <label class="lbl" for="pw">الباسورد</label>
     <input id="pw" type="password" name="pw" inputmode="text" autocomplete="current-password"
-           enterkeyhint="go" autocapitalize="off" spellcheck="false" placeholder="••••" aria-describedby="msg">
+           enterkeyhint="go" autocapitalize="off" spellcheck="false" aria-describedby="msg">
     <button id="go" type="submit">فتح</button>
   </form>
   <p class="msg" id="msg" role="status" aria-live="polite"></p>
@@ -161,7 +175,7 @@ button[disabled]{opacity:.6;cursor:default;transform:none;box-shadow:none}
     if(!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
       gate.classList.remove('shake'); void gate.offsetWidth; gate.classList.add('shake');
     }
-    pw.select();
+    pw.focus();
   }
 
   async function payload(){
