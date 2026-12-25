@@ -92,7 +92,7 @@ button[disabled]{opacity:.65;cursor:default}
   <p class="err" id="err" role="alert" aria-live="polite"></p>
 </main>
 <noscript><p style="position:fixed;bottom:16px;left:0;right:0;text-align:center;font-size:13px;color:#5A6B60">لازم تفعّل الجافاسكريبت عشان الصفحة تفتح.</p></noscript>
-<script id="pl" type="application/json">{"v":1,"i":"6spyliqRAzQB1dmx","z":"gzip","parts":["dashboard-a1-1.txt","dashboard-a1-2.txt","dashboard-a1-3.txt","dashboard-a1-4.txt","dashboard-a1-5.txt","dashboard-a1-6.txt"],"pid":"dashboard"}</script>
+<script id="pl" type="application/json">{"v":1,"i":"DJTGE71hZyzXO0a3","z":"gzip","parts":["dashboard-a1-1.txt","dashboard-a1-2.txt","dashboard-a1-3.txt","dashboard-a1-4.txt","dashboard-a1-5.txt","dashboard-a1-6.txt"],"pid":"dashboard"}</script>
 <script>
 (function(){
   var P = JSON.parse(document.getElementById('pl').textContent);
@@ -142,10 +142,15 @@ button[disabled]{opacity:.65;cursor:default}
       return crypto.subtle.decrypt({name:'AES-GCM', iv:b64(blob.i)}, k, b64(blob.c));
     }).then(function(b){ return new Uint8Array(b); });
   }
+  function rosterKey(privJwk){
+    var raw = b64(privJwk.d.replace(/-/g,'+').replace(/_/g,'/'));
+    return crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']).then(function(hk){
+      return crypto.subtle.deriveKey({name:'HKDF', hash:'SHA-256', salt:new Uint8Array(0), info:TD.encode('portal-roster-v1')}, hk, {name:'AES-GCM', length:256}, false, ['decrypt']);
+    });
+  }
   function payload(){
     if(P.c) return Promise.resolve(P.c);
-    var txt = '';
-    var i = 0;
+    var txt = '', i = 0;
     function next(){
       if(i >= P.parts.length){ P.c = txt.replace(/\s+/g,''); return Promise.resolve(P.c); }
       return fetch(P.parts[i] + '?v=' + P.v, {cache:'no-store'}).then(function(r){
@@ -173,9 +178,41 @@ button[disabled]{opacity:.65;cursor:default}
       return r.json();
     });
   }
+  var IDLE = '<scr'+'ipt>(function(){'
+    + 'var K="portal_idle";function ms(){var v=localStorage.getItem(K);return v==="0"?0:(parseInt(v||"5",10)||5);}'
+    + 'var t=null,m=ms();function out(){try{sessionStorage.removeItem("portal_priv");sessionStorage.removeItem("portal_h");sessionStorage.removeItem("portal_adm");sessionStorage.removeItem("portal_admin");}catch(e){}location.reload();}'
+    + 'function reset(){if(t)clearTimeout(t);if(m===0)return;t=setTimeout(out,m*60000);}'
+    + '["mousemove","mousedown","keydown","touchstart","scroll","click"].forEach(function(e){document.addEventListener(e,reset,{passive:true});});'
+    + 'reset();})();<\/scr'+'ipt>';
+  function show(html){
+    var i = html.lastIndexOf('</body>');
+    html = (i > 0) ? html.slice(0,i) + IDLE + html.slice(i) : html + IDLE;
+    document.open(); document.write(html); document.close();
+  }
+  function unlock(privJwk, h, A){
+    var pg = A.pages[P.pid];
+    if(!pg || !pg.w || !pg.w[h]) throw new Error('nopage');
+    return unwrapKey(pg.w[h], privJwk).then(function(pageKey){
+      return rosterKey(privJwk).then(function(rk){
+        return decWith(rk, A.adm).then(function(b){ return TE.decode(b); }).catch(function(){ return null; });
+      }).then(function(admTxt){
+        sessionStorage.setItem('portal_priv', JSON.stringify(privJwk));
+        sessionStorage.setItem('portal_h', h);
+        sessionStorage.setItem('portal_admin', admTxt ? '1' : '');
+        sessionStorage.setItem('portal_adm', admTxt || '');
+        return decryptPage(pageKey);
+      });
+    }).then(show);
+  }
+
   if(!capable){ go.disabled = true; gos.disabled = true; say('المتصفح قديم، افتح الصفحة من كروم أو سفاري محدّث'); return; }
+
   access().then(function(A){
-    if(!A || !A.users || Object.keys(A.users).length === 0){ login.hidden = true; setup.hidden = false; }
+    if(!A || !A.users || Object.keys(A.users).length === 0){ login.hidden = true; setup.hidden = false; return; }
+    var ph = sessionStorage.getItem('portal_h'), pp = sessionStorage.getItem('portal_priv');
+    if(ph && pp){
+      try { unlock(JSON.parse(pp), ph, A); } catch(e){ sessionStorage.removeItem('portal_priv'); }
+    }
   }).catch(function(){ say('مش قادر أحمّل بيانات الدخول، جرب تحديث الصفحة'); });
 
   document.getElementById('f').addEventListener('submit', function(e){
@@ -185,30 +222,14 @@ button[disabled]{opacity:.65;cursor:default}
     if(!pw){ say('اكتب الباسورد'); return; }
     say(''); go.disabled = true; go.textContent = 'بدخل...';
     var A, h, me;
-    access().then(function(a){
-      A = a; return sha256hex(u);
-    }).then(function(hh){
+    access().then(function(a){ A = a; return sha256hex(u); }).then(function(hh){
       h = hh; me = A.users[h];
       if(!me) throw new Error('nouser');
       return pwKey(pw, me.s, me.it || A.it);
     }).then(function(k){
       return decWith(k, me.k);
     }).then(function(pt){
-      var privJwk = JSON.parse(TE.decode(pt));
-      var pg = A.pages[P.pid];
-      if(!pg || !pg.w || !pg.w[h]) throw new Error('nopage');
-      return unwrapKey(pg.w[h], privJwk).then(function(pageKey){
-        return pwKey(pw, me.s, me.it || A.it).then(function(k){
-          return decWith(k, A.adm).then(function(b){ return TE.decode(b); }).catch(function(){ return null; });
-        }).then(function(admTxt){
-          sessionStorage.setItem('portal_h', h);
-          sessionStorage.setItem('portal_admin', admTxt ? '1' : '');
-          sessionStorage.setItem('portal_adm', admTxt || '');
-          return decryptPage(pageKey);
-        });
-      });
-    }).then(function(html){
-      document.open(); document.write(html); document.close();
+      return unlock(JSON.parse(TE.decode(pt)), h, A);
     }).catch(function(ex){
       var m = ex && ex.message;
       if(m === 'nouser' || (ex && ex.name === 'OperationError')) say('اسم المستخدم أو الباسورد غلط');
