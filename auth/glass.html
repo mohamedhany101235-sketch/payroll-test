@@ -66,7 +66,6 @@ button[disabled]{opacity:.65;cursor:default}
       <path d="M12 14.4v2.2"/>
     </svg>
   </div>
-
   <div id="login">
     <h1>ادخل بحسابك</h1>
     <p class="sub">الصفحة مقفولة</p>
@@ -76,7 +75,6 @@ button[disabled]{opacity:.65;cursor:default}
       <button id="go" type="submit">دخول</button>
     </form>
   </div>
-
   <div id="setup" hidden>
     <h1>إنشاء حساب المالك</h1>
     <p class="sub">أول تشغيل — اعمل حساب المالك الوحيد</p>
@@ -91,135 +89,160 @@ button[disabled]{opacity:.65;cursor:default}
       <textarea id="claimTxt" readonly style="width:100%;height:88px;font-size:12px;direction:ltr"></textarea>
     </div>
   </div>
-
   <p class="err" id="err" role="alert" aria-live="polite"></p>
 </main>
 <noscript><p style="position:fixed;bottom:16px;left:0;right:0;text-align:center;font-size:13px;color:#5A6B60">لازم تفعّل الجافاسكريبت عشان الصفحة تفتح.</p></noscript>
-<script id="pl" type="application/json">{"v":1,"i":"EY+Yd5aQOgv15E0n","z":"gzip","parts":["glass-a1-1.txt","glass-a1-2.txt","glass-a1-3.txt"],"pid":"glass"}</script>
+<script id="pl" type="application/json">{"v":1,"i":"RtyQM4vrG1mGeKTl","z":"gzip","parts":["glass-a1-1.txt","glass-a1-2.txt","glass-a1-3.txt"],"pid":"glass"}</script>
 <script>
 (function(){
   var P = JSON.parse(document.getElementById('pl').textContent);
   var err = document.getElementById('err');
   var login = document.getElementById('login'), setup = document.getElementById('setup');
   var go = document.getElementById('go'), gos = document.getElementById('gos');
+  var TE = new TextDecoder(), TD = new TextEncoder();
   var capable = !!(window.crypto && window.crypto.subtle) && typeof DecompressionStream !== 'undefined';
-
   function say(m){ err.textContent = m || ''; }
   function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
-  function enc(s){ return new TextEncoder().encode(s); }
+  function toB64(u){var s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);}
   function shake(){ var g=document.getElementById('gate'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); }
-
-  async function sha256hex(s){
-    var d = await crypto.subtle.digest('SHA-256', enc(s.trim().toLowerCase()));
-    return Array.from(new Uint8Array(d)).map(function(x){return ('0'+x.toString(16)).slice(-2);}).join('').slice(0,32);
+  function sha256hex(s){
+    return crypto.subtle.digest('SHA-256', TD.encode(s.trim().toLowerCase())).then(function(d){
+      return Array.from(new Uint8Array(d)).map(function(x){return ('0'+x.toString(16)).slice(-2);}).join('').slice(0,32);
+    });
   }
-  async function deriveKey(pw, saltB64, it){
-    var km = await crypto.subtle.importKey('raw', enc(pw), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({name:'PBKDF2', salt:b64(saltB64), iterations:it, hash:'SHA-256'}, km, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  function pwKey(pw, saltB64, it){
+    return crypto.subtle.importKey('raw', TD.encode(pw), 'PBKDF2', false, ['deriveKey']).then(function(km){
+      return crypto.subtle.deriveKey({name:'PBKDF2', salt:b64(saltB64), iterations:it, hash:'SHA-256'}, km, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+    });
   }
-  async function unwrap(blobB64, pw, saltB64, it){
-    var all = b64(blobB64), iv = all.subarray(0,12), ct = all.subarray(12);
-    var k = await deriveKey(pw, saltB64, it);
-    return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:iv}, k, ct));
+  function decWith(k, blobB64){
+    var a = b64(blobB64);
+    return crypto.subtle.decrypt({name:'AES-GCM', iv:a.subarray(0,12)}, k, a.subarray(12)).then(function(b){ return new Uint8Array(b); });
   }
-  async function payload(){
-    if(P.c) return P.c;
+  function encWith(k, bytes){
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({name:'AES-GCM', iv:iv}, k, bytes).then(function(ct){
+      var o = new Uint8Array(12+ct.byteLength); o.set(iv); o.set(new Uint8Array(ct),12); return toB64(o);
+    });
+  }
+  function ecdhKey(privJwk, pubJwk, usage){
+    return Promise.all([
+      crypto.subtle.importKey('jwk', privJwk, {name:'ECDH', namedCurve:'P-256'}, false, ['deriveBits']),
+      crypto.subtle.importKey('jwk', pubJwk, {name:'ECDH', namedCurve:'P-256'}, false, [])
+    ]).then(function(ks){
+      return crypto.subtle.deriveBits({name:'ECDH', public:ks[1]}, ks[0], 256);
+    }).then(function(bits){
+      return crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+    }).then(function(hk){
+      return crypto.subtle.deriveKey({name:'HKDF', hash:'SHA-256', salt:new Uint8Array(0), info:TD.encode('portal-key-v1')}, hk, {name:'AES-GCM', length:256}, false, usage);
+    });
+  }
+  function unwrapKey(blob, privJwk){
+    return ecdhKey(privJwk, blob.e, ['decrypt']).then(function(k){
+      return crypto.subtle.decrypt({name:'AES-GCM', iv:b64(blob.i)}, k, b64(blob.c));
+    }).then(function(b){ return new Uint8Array(b); });
+  }
+  function payload(){
+    if(P.c) return Promise.resolve(P.c);
     var txt = '';
-    for(var i=0;i<P.parts.length;i++){
-      var r = await fetch(P.parts[i] + '?v=' + P.v, {cache:'no-store'});
-      if(!r.ok) throw new Error('part');
-      txt += await r.text();
+    var i = 0;
+    function next(){
+      if(i >= P.parts.length){ P.c = txt.replace(/\s+/g,''); return Promise.resolve(P.c); }
+      return fetch(P.parts[i] + '?v=' + P.v, {cache:'no-store'}).then(function(r){
+        if(!r.ok) throw new Error('part');
+        return r.text();
+      }).then(function(t){ txt += t; i++; return next(); });
     }
-    P.c = txt.replace(/\s+/g, '');
-    return P.c;
+    return next();
   }
-  async function decryptPage(pageKey){
-    var buf = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(P.i)},
-      await crypto.subtle.importKey('raw', pageKey, 'AES-GCM', false, ['decrypt']), b64(await payload()));
-    var bytes = new Uint8Array(buf);
-    if(P.z === 'gzip'){
+  function decryptPage(pageKey){
+    return payload().then(function(ps){
+      return crypto.subtle.importKey('raw', pageKey, 'AES-GCM', false, ['decrypt']).then(function(k){
+        return crypto.subtle.decrypt({name:'AES-GCM', iv:b64(P.i)}, k, b64(ps));
+      });
+    }).then(function(buf){
+      var bytes = new Uint8Array(buf);
+      if(P.z !== 'gzip') return TE.decode(bytes);
       var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-    }
-    return new TextDecoder().decode(bytes);
+      return new Response(stream).arrayBuffer().then(function(ab){ return TE.decode(new Uint8Array(ab)); });
+    });
   }
-  async function access(){
-    var r = await fetch('access.json?t=' + Date.now(), {cache:'no-store'});
-    if(!r.ok) throw new Error('no access.json');
-    return r.json();
+  function access(){
+    return fetch('access.json?t=' + Date.now(), {cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('no access.json');
+      return r.json();
+    });
   }
-
   if(!capable){ go.disabled = true; gos.disabled = true; say('المتصفح قديم، افتح الصفحة من كروم أو سفاري محدّث'); return; }
-
   access().then(function(A){
     if(!A || !A.users || Object.keys(A.users).length === 0){ login.hidden = true; setup.hidden = false; }
   }).catch(function(){ say('مش قادر أحمّل بيانات الدخول، جرب تحديث الصفحة'); });
 
-  document.getElementById('f').addEventListener('submit', async function(e){
+  document.getElementById('f').addEventListener('submit', function(e){
     e.preventDefault();
     var u = document.getElementById('un').value.trim(), pw = document.getElementById('pw').value;
     if(!u){ say('اكتب اسم المستخدم'); return; }
     if(!pw){ say('اكتب الباسورد'); return; }
     say(''); go.disabled = true; go.textContent = 'بدخل...';
-    try {
-      var A = await access();
-      var h = await sha256hex(u);
-      var me = A.users[h];
+    var A, h, me;
+    access().then(function(a){
+      A = a; return sha256hex(u);
+    }).then(function(hh){
+      h = hh; me = A.users[h];
+      if(!me) throw new Error('nouser');
+      return pwKey(pw, me.s, me.it || A.it);
+    }).then(function(k){
+      return decWith(k, me.k);
+    }).then(function(pt){
+      var privJwk = JSON.parse(TE.decode(pt));
       var pg = A.pages[P.pid];
-      if(!me){ say('اسم المستخدم أو الباسورد غلط'); shake(); }
-      else {
-        var uk = null;
-        try { uk = await unwrap(pg.w[h] || A.adm, pw, me.s, me.it || A.it || 310000); }
-        catch(ex){ uk = null; }
-        if(!uk){ say('اسم المستخدم أو الباسورد غلط'); shake(); }
-        else if(!pg || !pg.w || !pg.w[h]){ say('الصفحة مش متاحة'); shake(); }
-        else {
-          var pageKey = uk;
-          try {
-            var admTxt = null;
-            try { admTxt = new TextDecoder().decode(await unwrap(A.adm, pw, me.s, me.it || A.it || 310000)); } catch(e2){ admTxt = null; }
-            sessionStorage.setItem('portal_h', h);
-              sessionStorage.setItem('portal_admin', admTxt ? '1' : '');
-            sessionStorage.setItem('portal_adm', admTxt || '');
-            var html = await decryptPage(pageKey);
-            document.open(); document.write(html); document.close();
-          } catch(ex){ say('مش قادر أفتح الصفحة، جرب تاني'); }
-        }
-      }
-    } catch(ex){ say('مش قادر أفتح الصفحة، جرب تاني'); }
-    go.disabled = false; go.textContent = 'دخول';
+      if(!pg || !pg.w || !pg.w[h]) throw new Error('nopage');
+      return unwrapKey(pg.w[h], privJwk).then(function(pageKey){
+        return pwKey(pw, me.s, me.it || A.it).then(function(k){
+          return decWith(k, A.adm).then(function(b){ return TE.decode(b); }).catch(function(){ return null; });
+        }).then(function(admTxt){
+          sessionStorage.setItem('portal_h', h);
+          sessionStorage.setItem('portal_admin', admTxt ? '1' : '');
+          sessionStorage.setItem('portal_adm', admTxt || '');
+          return decryptPage(pageKey);
+        });
+      });
+    }).then(function(html){
+      document.open(); document.write(html); document.close();
+    }).catch(function(ex){
+      var m = ex && ex.message;
+      if(m === 'nouser' || (ex && ex.name === 'OperationError')) say('اسم المستخدم أو الباسورد غلط');
+      else if(m === 'nopage') say('الصفحة مش متاحة');
+      else say('مش قادر أفتح الصفحة، جرب تاني');
+      shake();
+    }).then(function(){ go.disabled = false; go.textContent = 'دخول'; });
   });
 
-  document.getElementById('fs').addEventListener('submit', async function(e){
+  document.getElementById('fs').addEventListener('submit', function(e){
     e.preventDefault();
     var u = document.getElementById('su').value.trim().toLowerCase(), a = document.getElementById('sp1').value, b = document.getElementById('sp2').value;
     if(!/^[a-z0-9._-]{3,}$/.test(u)){ say('اسم المستخدم 3 حروف إنجليزي على الأقل'); return; }
     if(a.length < 8){ say('الباسورد 8 حروف أو أرقام على الأقل'); return; }
     if(a !== b){ say('الباسوردين مش زي بعض'); return; }
-    var weak = ['12345678','123456789','password','11111111','00000000','qwertyui','12341234','abcd1234','1234567890','admin123'];
+    var weak = ['12345678','123456789','password','11111111','00000000','qwertyui','12341234','abcd1234','1234567890'];
     if(weak.indexOf(a) >= 0){ say('الباسورد ده ضعيف، اختار واحد تاني'); return; }
     say(''); gos.disabled = true; gos.textContent = 'بعمل...';
-    try {
-      var salt = crypto.getRandomValues(new Uint8Array(16));
-      var saltB64 = btoa(String.fromCharCode.apply(null, salt));
-      var h = await sha256hex(u);
-      var kp = await crypto.subtle.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveBits']);
-      var pubJwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
-      var privJwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
-      var k = await pwKey(a, saltB64, 310000);
-      var iv = crypto.getRandomValues(new Uint8Array(12));
-      var ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv:iv}, k, enc(JSON.stringify(privJwk))));
-      var out = new Uint8Array(12+ct.length); out.set(iv); out.set(ct,12);
-      var privB64 = btoa(String.fromCharCode.apply(null, out));
-      var claim = { type:'claim', u:u, h:h, s:saltB64, it:310000, k:privB64, pub:{kty:pubJwk.kty, crv:pubJwk.crv, x:pubJwk.x, y:pubJwk.y}, at:new Date().toISOString() };
-      document.getElementById('claim').hidden = false;
-      document.getElementById('claimTxt').value = btoa(unescape(encodeURIComponent(JSON.stringify(claim))));
-      say('خلاص، ابعت الكود اللي تحت عشان الموقع يتفعّل');
-      gos.textContent = 'تم';
-      gos.disabled = true;
-    } catch(ex){ say('حصلت مشكلة، جرب تاني'); gos.disabled = false; gos.textContent = 'إنشاء'; }
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    var saltB64 = toB64(salt);
+    Promise.all([sha256hex(u), crypto.subtle.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveBits'])]).then(function(res){
+      var h = res[0], kp = res[1];
+      return Promise.all([crypto.subtle.exportKey('jwk', kp.publicKey), crypto.subtle.exportKey('jwk', kp.privateKey), pwKey(a, saltB64, 310000)]).then(function(r2){
+        var pubJwk = r2[0], privJwk = r2[1], k = r2[2];
+        return encWith(k, TD.encode(JSON.stringify(privJwk))).then(function(privB64){
+          var claim = { type:'claim', u:u, h:h, s:saltB64, it:310000, k:privB64, pub:{kty:pubJwk.kty, crv:pubJwk.crv, x:pubJwk.x, y:pubJwk.y}, at:new Date().toISOString() };
+          document.getElementById('claim').hidden = false;
+          document.getElementById('claimTxt').value = toB64(TD.encode(JSON.stringify(claim)));
+          say('خلاص، ابعت الكود اللي تحت عشان الموقع يتفعّل');
+          gos.textContent = 'تم';
+        });
+      });
+    }).catch(function(){ say('حصلت مشكلة، جرب تاني'); gos.disabled = false; gos.textContent = 'إنشاء'; });
   });
-
   document.getElementById('un').focus();
 })();
 </script>
