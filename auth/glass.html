@@ -92,7 +92,7 @@ button[disabled]{opacity:.65;cursor:default}
   <p class="err" id="err" role="alert" aria-live="polite"></p>
 </main>
 <noscript><p style="position:fixed;bottom:16px;left:0;right:0;text-align:center;font-size:13px;color:#5A6B60">لازم تفعّل الجافاسكريبت عشان الصفحة تفتح.</p></noscript>
-<script id="pl" type="application/json">{"v":5,"i":"bUV3tOCve2lvjQCq","z":"gzip","parts":["glass-a5-1.txt","glass-a5-2.txt","glass-a5-3.txt"],"pid":"glass"}</script>
+<script id="pl" type="application/json">{"v":6,"i":"uAc8j9BQmaS9HakX","z":"gzip","parts":["glass-a6-1.txt","glass-a6-2.txt","glass-a6-3.txt"],"pid":"glass"}</script>
 <script>
 (function(){
   var P = JSON.parse(document.getElementById('pl').textContent);
@@ -191,6 +191,7 @@ button[disabled]{opacity:.65;cursor:default}
   }
   function unlock(privJwk, h, A){
     var pg = A.pages[P.pid];
+    if(pg && pg.v && pg.v !== P.v){ location.replace(location.pathname + '?v=' + pg.v); throw new Error('stale'); }
     if(!pg || !pg.w || !pg.w[h]) throw new Error('nopage');
     return unwrapKey(pg.w[h], privJwk).then(function(pageKey){
       return rosterKey(privJwk).then(function(rk){
@@ -232,7 +233,8 @@ button[disabled]{opacity:.65;cursor:default}
       return unlock(JSON.parse(TE.decode(pt)), h, A);
     }).catch(function(ex){
       var m = ex && ex.message;
-      if(m === 'nouser' || (ex && ex.name === 'OperationError')) say('اسم المستخدم أو الباسورد غلط');
+      if(m === 'stale') say('بحدّث الصفحة...');
+      else if(m === 'nouser' || (ex && ex.name === 'OperationError')) say('اسم المستخدم أو الباسورد غلط');
       else if(m === 'nopage') say('الصفحة مش متاحة');
       else say('مش قادر أفتح الصفحة، جرب تاني');
       shake();
